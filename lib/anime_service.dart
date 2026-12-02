@@ -1,48 +1,115 @@
 import 'package:dio/dio.dart';
+
 import 'package:myanime_1/anime.dart';
+
 import 'package:myanime_1/api_exception.dart';
 
 class AnimeService {
-  static final _dio = Dio(
-    BaseOptions(
-      baseUrl: "https://kitsu.app/api/edge",
 
-      // How long to wait while opening the connection to the server.
+  static final Dio _dio = Dio(
+
+    BaseOptions(
+
+      baseUrl: "https://kitsu.io/api/edge",
+
       connectTimeout: const Duration(seconds: 10),
 
-      // How long to wait for the server to send the response back.
       receiveTimeout: const Duration(seconds: 15),
 
-      // How long to wait while uploading the request body (useful for POST/PUT).
       sendTimeout: const Duration(seconds: 10),
 
-      // Headers sent with every request. Kitsu uses the JSON:API format.
       headers: {
+
         "Accept": "application/vnd.api+json",
+
         "Content-Type": "application/vnd.api+json",
+
       },
+
     ),
+
   );
 
   static Future<List<Anime>> getAllData({int offset = 0}) async {
+
     try {
+
       final response = await _dio.get(
+
         "/anime",
-        queryParameters: {"page[offset]": offset},
+
+        queryParameters: {
+
+          "page[limit]": 20,
+
+          "page[offset]": offset,
+
+        },
+
       );
-      final data = response.data["data"] as List;
+
+      final responseData = response.data;
+
+      if (responseData is! Map || responseData["data"] is! List) {
+
+        throw const ApiException(
+
+          "Invalid data received from the server.",
+
+        );
+
+      }
+
+      final List data = responseData["data"];
+
       final List<Anime> animes = [];
-      for (var item in data) {
-        animes.add(Anime.fromJson(item));
+
+      for (final item in data) {
+
+        try {
+
+          if (item is Map) {
+
+            final anime = Anime.fromJson(
+
+              Map<String, dynamic>.from(item),
+
+            );
+
+            animes.add(anime);
+
+          }
+
+        } catch (_) {
+
+          // Skip this anime if its data is invalid.
+
+          continue;
+
+        }
+
       }
 
       return animes;
+
     } on DioException catch (e) {
-      // Network / HTTP errors -> a clear message for the user.
+
       throw ApiException.fromDioException(e);
+
+    } on ApiException {
+
+      rethrow;
+
     } catch (e) {
-      // Anything else (e.g. the JSON did not have the shape we expected).
-      throw const ApiException("Failed to read data from the server.");
+
+      throw const ApiException(
+
+        "Failed to read data from the server.",
+
+      );
+
     }
+
   }
+
 }
